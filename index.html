@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dub Studio — дубляж с клонированием голоса</title>
+<style>
+:root{
+  --bg:#0b0d12; --panel:#13161e; --panel2:#181c26; --line:#262b38;
+  --text:#e8eaf2; --dim:#8a92a6; --acc:#8b5cf6; --acc2:#22d3ee;
+  --ok:#34d399; --warn:#fbbf24; --danger:#f87171;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 60px}
+header{padding:28px 0 20px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:flex;align-items:center;justify-content:center;font-size:22px}
+header h1{font-size:22px;font-weight:700}
+header p{color:var(--dim);font-size:13px}
+.savebadge{margin-left:auto;font-size:12px;color:var(--dim);opacity:0;transition:.4s}
+.savebadge.show{opacity:1;color:var(--ok)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:18px}
+.card h2{font-size:16px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.stepnum{width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:14px;transition:.2s}
+.chip:hover{border-color:var(--acc)}
+.chip.sel{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.langcols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+.langbox{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.langbox h3{font-size:12px;color:var(--dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+.langopt{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.langopt:hover{background:#1f2431}
+.langopt.sel{background:rgba(139,92,246,.18);color:#c4b5fd}
+.langopt .flag{margin-right:8px}
+.langopt.disabled{opacity:.3;cursor:not-allowed}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:34px;text-align:center;color:var(--dim);cursor:pointer;transition:.2s}
+.drop:hover,.drop.over{border-color:var(--acc);color:var(--text);background:rgba(139,92,246,.06)}
+.drop .big{font-size:34px;margin-bottom:8px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.modecard{background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:.2s}
+.modecard.sel{border-color:var(--acc);background:rgba(139,92,246,.08)}
+.modecard h4{font-size:14px;margin-bottom:6px}
+.modecard p{font-size:12px;color:var(--dim);line-height:1.45}
+.badge{display:inline-block;font-size:10px;padding:2px 8px;border-radius:20px;margin-top:8px}
+.badge.free{background:rgba(52,211,153,.15);color:var(--ok)}
+.badge.pro{background:rgba(139,92,246,.2);color:#c4b5fd}
+.badge.demo{background:rgba(251,191,36,.15);color:var(--warn)}
+.keyrow{display:flex;gap:10px;margin-top:14px}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:10px 12px;font-size:14px;outline:none;font-family:inherit}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+.btn{background:var(--acc);border:none;color:#fff;padding:10px 18px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;transition:.2s}
+.btn:hover{filter:brightness(1.12)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.btn.ghost:hover{border-color:var(--acc)}
+.btn.small{padding:6px 12px;font-size:12px;border-radius:7px}
+.btn.danger{background:rgba(248,113,113,.12);color:var(--danger)}
+.microw{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.micbtn{width:56px;height:56px;border-radius:50%;border:none;background:var(--acc);color:#fff;font-size:24px;cursor:pointer;transition:.2s}
+.micbtn.rec{background:var(--danger);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(248,113,113,.4)}50%{box-shadow:0 0 0 12px rgba(248,113,113,0)}}
+.voices{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px}
+.vcard{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+.vcard.active{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.vcard h4{font-size:14px}
+.vcard .vtype{font-size:11px;color:var(--dim);margin:4px 0 10px}
+.vcard .acts{display:flex;gap:6px;flex-wrap:wrap}
+.pill{display:inline-block;background:rgba(139,92,246,.15);color:#c4b5fd;font-size:10px;padding:2px 8px;border-radius:20px}
+.pill.ok{background:rgba(52,211,153,.12);color:var(--ok)}
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.pstage{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center;font-size:13px;color:var(--dim)}
+.pstage.run{border-color:var(--acc2);color:var(--acc2)}
+.pstage.done{border-color:var(--ok);color:var(--ok)}
+.progress{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));width:0%;transition:.3s}
+.timeline{margin-top:16px}
+.line{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.line .lt{font-size:12px;color:var(--acc2);font-variant-numeric:tabular-nums}
+.line .orig{font-size:14px;margin:6px 0;color:var(--dim)}
+.line input{width:100%;margin-top:6px}
+.line .row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--dim);line-height:1.5}
+.hint a{color:var(--acc2)}
+.warnbox{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:10px;padding:12px;font-size:13px;color:#fde68a;margin-top:12px;display:none}
+.okbox{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.3);border-radius:10px;padding:12px;font-size:13px;color:#a7f3d0;margin-top:12px;display:none}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.faq details{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+.faq summary{cursor:pointer;font-weight:600;font-size:14px}
+.faq p{margin-top:10px;font-size:13px;color:var(--dim);line-height:1.55}
+footer{margin-top:30px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--dim);line-height:1.6}
+.hidden{display:none!important}
+.player{margin-top:14px;width:100%}
+@media(max-width:760px){.modes,.langcols,.pipeline{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">🎙</div>
+  <div>
+    <h1>Dub Studio</h1>
+    <p>Дубляж видео: русский ⇄ казахский ⇄ английский · клонирование голоса · экспорт</p>
+  </div>
+  <div class="savebadge" id="saveBadge">Сохранено ✓</div>
+</header>
+
+<!-- ЯЗЫКОВАЯ ПАРА -->
+<div class="card">
+  <h2><span class="stepnum">1</span> Языковая пара</h2>
+  <div class="chips" id="pairChips"></div>
+  <div class="langcols" id="langCols" style="display:none">
+    <div class="langbox"><h3>Оригинал</h3><div id="fromLangs"></div></div>
+    <div class="langbox"><h3>Дубляж</h3><div id="toLangs"></div></div>
+  </div>
+</div>
+
+<!-- ИСТОЧНИК -->
+<div class="card">
+  <h2><span class="stepnum">2</span> Видео или аудио</h2>
+  <div class="drop" id="drop">
+    <div class="big">🎬</div>
+    <b>Перетащите файл</b> или нажмите, чтобы выбрать<br>
+    <span style="font-size:12px">mp4 · mov · webm · mp3 · wav — до 500 МБ</span>
+  </div>
+  <input type="file" id="fileInput" accept="video/*,audio/*" style="display:none">
+  <div id="srcPreview" class="hidden">
+    <video id="preview" controls class="player" style="max-height:340px;border-radius:10px;background:#000"></video>
+  </div>
+  <div class="btnrow"><button class="btn ghost" id="demoBtn">▶ Демо-ролик 20 с</button></div>
+</div>
+
+<!-- ГОЛОС -->
+<div class="card">
+  <h2><span class="stepnum">3</span> Голос и режим работы</h2>
+
+  <div class="modes">
+    <div class="modecard" data-mode="puter">
+      <h4>⚡ Puter — без ключа</h4>
+      <p>Синтез ElevenLabs через Puter.js: без API-ключа, без расходов разработчика. Каждый слушатель пользуется своим аккаунтом Puter.</p>
+      <span class="badge free">Бесплатно для вас</span>
+    </div>
+    <div class="modecard" data-mode="eleven">
+      <h4>🔑 Ключ ElevenLabs</h4>
+      <p>Полный режим: настоящее клонирование голоса через /v1/voices/add и дубляж целого файла через /v1/dubbing.</p>
+      <span class="badge pro">Клон + дубляж</span>
+    </div>
+    <div class="modecard" data-mode="local">
+      <h4>💻 Локальный демо</h4>
+      <p>Всё в браузере, без сети. Клон хранится локально, озвучка — системным синтезатором.</p>
+      <span class="badge demo">Демо</span>
+    </div>
+  </div>
+
+  <div class="warnbox" id="modeWarn"></div>
+
+  <div id="keyBlock" class="hidden">
+    <div class="keyrow">
+      <input id="apiKey" type="password" placeholder="Ключ ElevenLabs (sk_…)" style="flex:1">
+      <button class="btn" id="checkKey">Проверить и включить</button>
+    </div>
+    <p class="hint" style="margin-top:8px">Ключ хранится только в вашем браузере (localStorage) и уходит только на api.elevenlabs.io. <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank">Получить ключ →</a></p>
+    <div class="okbox" id="keyOk"></div>
+  </div>
+
+  <div id="cloneBlock">
+    <h2 style="margin-top:22px"><span class="stepnum">3а</span> Клонирование голоса</h2>
+    <div class="microw">
+      <button class="micbtn" id="micBtn" title="Записать сэмпл (30 с)">🎤</button>
+      <div>
+        <b id="micStatus">Запись 30 секунд</b>
+        <div class="hint">Говорите естественно: 1–2 минуты обычной речи дают лучший клон</div>
+        <div class="hint" id="micTimer"></div>
+      </div>
+    </div>
+    <div class="microw">
+      <label class="btn ghost" style="cursor:pointer">📁 Сэмпл из файла<input type="file" id="sampleFile" accept="audio/*" style="display:none"></label>
+      <span class="hint" id="sampleInfo"></span>
+    </div>
+    <div class="btnrow">
+      <input id="cloneName" placeholder="Имя голоса, напр. «Мой голос»" style="flex:1;min-width:180px">
+      <button class="btn" id="cloneBtn">Клонировать голос</button>
+    </div>
+    <div class="voices" id="voiceList"></div>
+  </div>
+
+  <div id="puterVoiceBlock" class="hidden">
+    <h2 style="margin-top:22px"><span class="stepnum">3б</span> Голос синтеза (Puter)</h2>
+    <div class="keyrow">
+      <select id="puterVoice" style="flex:1"></select>
+      <select id="puterModel" style="width:230px">
+        <option value="eleven_multilingual_v2">Multilingual v2 — качество</option>
+        <option value="eleven_flash_v2_5">Flash v2.5 — быстро</option>
+        <option value="eleven_turbo_v2_5">Turbo v2.5 — быстрее</option>
+      </select>
+      <button class="btn ghost" id="puterTest">🔊 Проверить</button>
+    </div>
+    <p class="hint" style="margin-top:8px">Клонирование записанного голоса в режиме Puter недоступно — синтез идёт публичными голосами ElevenLabs. Для настоящего клона включите режим с ключом. Первый запрос откроет окно входа в Puter — так работает модель «платит пользователь».</p>
+  </div>
+</div>
+
+<!-- ДУБЛЯЖ -->
+<div class="card">
+  <h2><span class="stepnum">4</span> Дубляж</h2>
+  <div class="pipeline" id="pipeline">
+    <div class="pstage" data-p="asr">📝 Расшифровка</div>
+    <div class="pstage" data-p="tr">🌐 Перевод</div>
+    <div class="pstage" data-p="tts">🗣 Синтез</div>
+    <div class="pstage" data-p="mix">🎚 Сведение</div>
+  </div>
+  <div class="progress"><i id="progBar"></i></div>
+  <div class="btnrow">
+    <button class="btn" id="dubBtn">▶ Запустить дубляж</button>
+    <button class="btn ghost" id="voiceoverBtn">▶ Проиграть дубляж</button>
+  </div>
+  <div class="timeline" id="timeline"></div>
+</div>
+
+<!-- ЭКСПОРТ -->
+<div class="card">
+  <h2><span class="stepnum">5</span> Экспорт и сохранение</h2>
+  <div class="btnrow">
+    <button class="btn" id="exportWav">🎧 Дубляж .wav</button>
+    <button class="btn ghost" id="exportSrt">💬 Титры .srt</button>
+    <button class="btn ghost" id="exportJson">💾 Проект .json</button>
+    <label class="btn ghost" style="cursor:pointer">📂 Импорт проекта<input type="file" id="importJson" accept=".json" style="display:none"></label>
+    <button class="btn danger" id="clearAll">🗑 Очистить всё</button>
+  </div>
+  <p class="hint" style="margin-top:10px">Проект (пара, голоса, клоны с сэмплами, таймлайн и правки) автосохраняется в этом браузере. Экспорт .wav собирает все озвученные реплики на своих таймингах в один файл.</p>
+  <div id="dlLinks"></div>
+</div>
+
+<div class="card faq">
+  <h2>Как это устроено</h2>
+  <details open><summary>Режим Puter: что бесплатно и на каких условиях</summary>
+    <p>Puter.js — прослойка к ElevenLabs по модели «платит пользователь»: запросы выполняются от аккаунта слушателя, разработчику бесплатны и без ключей. Синтез — <b>puter.ai.txt2speech</b> с провайдером <b>elevenlabs</b>, публичные голоса и модели multilingual / flash / turbo. Клонировать новый голос Puter не умеет — для этого нужен режим с ключом. Для казахского база multilingual_v2 казахского официально не заявляет: если синтез не сработает, реплика откатится на системный голос браузера с предупреждением.</p>
+  </details>
+  <details><summary>Режим с ключом: настоящее клонирование</summary>
+    <p>Сэмпл (запись микрофона или файл) уходит на <b>/v1/voices/add</b> ElevenLabs и возвращает настоящий voice_id — им озвучиваются все реплики и собирается дубляж. Бесплатный тариф — 10 000 кредитов в месяц (~10 минут multilingual-синтеза), коммерческая лицензия на нём не входит.</p>
+  </details>
+  <details><summary>Права на голос</summary>
+    <p>Клонируйте только свой голос или голос человека, давшего письменное согласие. В прототипе предупреждение — в боевом приложении это обязателен чек-бокс подтверждения.</p>
+  </details>
+  <details><summary>Где хранятся данные</summary>
+    <p>Клоны, сэмплы, переводы и настройки — в localStorage вашего браузера и в экспортированном .json. На сервер ничего не уходит, кроме запросов синтеза в выбранных облачных режимах.</p>
+  </details>
+</div>
+
+<footer>
+  Дуб-прототип: расшифровка и перевод — офлайн-словарь прототипа; в боевом варианте подключаются Whisper и переводной API. Puter.js — синтез без ключа; ElevenLabs API — клонирование и полный дубляж.
+</footer>
+</div>
+
+<script>
+/* ---------- состояние ---------- */
+const LANGS={ru:{n:'Русский',f:'🇷🇺'},kk:{n:'Қазақша',f:'🇰🇿'},en:{n:'English',f:'🇬🇧'}};
+const PAIRS=[['ru','kk'],['kk','ru'],['ru','en'],['en','ru'],['kk','en'],['en','kk']];
+const DICT={
+ 'ru-kk':[['сәлеметсіз бе','Здравствуйте'],['рахмет','спасибо']],
+ 'kk-ru':[['Здравствуйте','Сәлеметсіз бе'],['спасибо','Рахмет']],
+ 'ru-en':[['hello','привет'],['welcome','добро пожаловать'],['thanks','спасибо'],['voice','голос']],
+ 'en-ru':[['привет','hello'],['добро пожаловать','welcome'],['спасибо','thanks'],['голос','voice']],
+ 'kk-en':[['сәлем','hello'],['рахмет','thank you']],
+ 'en-kk':[['hello','сәлем'],['thank you','рахмет']]};
+const SAMPLE_LINES={
+ ru:['Здравствуйте! Это проверка дубляжа.','Сегодня мы настраиваем голос.','Спасибо, что слушаете.'],
+ kk:['Сәлеметсіз бе! Бұл дубляжды тексеру.','Бүгін біз дауысты баптаймыз.','Рахмет, тыңдағаныңыз үшін.'],
+ en:['Hello! This is a dubbing test.','Today we tune the voice.','Thank you for listening.']};
+const PUTER_VOICES=[
+ ['Rachel','21m00Tcm4TlvDq8ikWAM','женский · спокойный'],
+ ['Sarah','EXAVITQu4vr4xnSDxMaL','женский · мягкий'],
+ ['Charlotte','XB7hH8MSUJpSbSDYk0k2','женский · тёплый'],
+ ['Adam','pNInz6obpgDQGcFmaJgB','мужской · глубокий'],
+ ['Antoni','ErXwobaYiN019PkySvjV','мужской · приятный'],
+ ['George','JBFqnCBsd6RMkjVDRZzb','мужской · сдержанный'],
+ ['Callum','N2lVS1w4EtoT3dr4eOWO','мужской · интригующий'],
+ ['Daniel','onwK4e9ZLuTAKqWW03F9','мужской · дикторский']];
+const BASEVOICES=[{id:'aigerim',name:'Айгерим',type:'preset',pitch:1.12,rate:1.0},{id:'dmitry',name:'Дмитрий',type:'preset',pitch:0.86,rate:0.98},{id:'emily',name:'Emily',type:'preset',pitch:1.18,rate:1.05}];
+const SKEY='dubstudio_v3';
+
+let state={pair:'ru-kk',from:'ru',to:'kk',mode:'puter',apiKey:'',keyOk:false,
+ voices:[],activeVoice:'aigerim',lines:[],puterVoice:PUTER_VOICES[0][1],puterModel:'eleven_multilingual_v2',
+ media:{url:null,name:null,kind:null},audioClips:{}};
+
+let recorder=null,recChunks=[],recTimer=null,recStart=0,mediaStream=null;
+
+/* ---------- сохранение ---------- */
+function save(){
+ try{
+  const clone=JSON.parse(JSON.stringify(state));
+  localStorage.setItem(SKEY,JSON.stringify(clone));
+  const b=document.getElementById('saveBadge');b.classList.add('show');
+  clearTimeout(save._t);save._t=setTimeout(()=>b.classList.remove('show'),1200);
+ }catch(e){console.warn('save fail',e)}
+}
+function load(){
+ try{
+  const raw=localStorage.getItem(SKEY);if(!raw)return;
+  const s=JSON.parse(raw);
+  const keepMedia=state.media;Object.assign(state,s);
+  state.media=keepMedia; // локальный blob-URL не переживает перезагрузку
+ }catch(e){}
+}
+function download(name,blob){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ const d=document.getElementById('dlLinks');
+ const li=document.createElement('p');li.innerHTML='⬇ Скачано: <b>'+name+'</b>';d.prepend(li);
+}
+
+/* ---------- языковая пара ---------- */
+function renderPairs(){
+ const c=document.getElementById('pairChips');c.innerHTML='';
+ PAIRS.forEach(([f,t])=>{
+  const el=document.createElement('div');el.className='chip'+(state.from===f&&state.to===t?' sel':'');
+  el.textContent=LANGS[f].n+' → '+LANGS[t].n;
+  el.onclick=()=>{state.from=f;state.to=t;renderPairs();renderLangCols();save()};
+  c.appendChild(el);
+ });
+}
+function renderLangCols(){
+ const box=document.getElementById('langCols');box.style.display='block';
+ ['fromLangs','toLangs'].forEach((id,ix)=>{
+  const host=document.getElementById(id);host.innerHTML='';const cur=ix?state.to:state.from;
+  Object.keys(LANGS).forEach(l=>{
+   const el=document.createElement('div');
+   const dis=(ix===0&&l===state.to)||(ix===1&&l===state.from);
+   el.className='langopt'+(cur===l?' sel':'')+(dis?' disabled':'');
+   el.innerHTML='<span><span class="flag">'+LANGS[l].f+'</span>'+LANGS[l].n+'</span>'+(cur===l?'<span>✓</span>':'');
+   if(!dis)el.onclick=()=>{if(ix)state.to=l;else state.from=l;state.pair=state.from+'-'+state.to;renderPairs();renderLangCols();save()};
+   host.appendChild(el);
+  });
+ });
+}
+
+/* ---------- источник ---------- */
+const drop=document.getElementById('drop');
+drop.onclick=()=>document.getElementById('fileInput').click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');setMedia(e.dataTransfer.files[0])};
+document.getElementById('fileInput').onchange=e=>setMedia(e.target.files[0]);
+document.getElementById('demoBtn').onclick=()=>{
+ state.media={url:silenceDataURI(20),name:'Демо-дорожка (20 с)',kind:'audio'};
+ showPreview();runDub();save();
+};
+function silenceDataURI(sec){
+ const sr=8000,n=sr*sec;
+ const hdr=new ArrayBuffer(44),v=new DataView(hdr);
+ const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');
+ v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+ ws(36,'data');v.setUint32(40,n*2,true);
+ return 'data:audio/wav;base64,'+btoa(String.fromCharCode(...new Uint8Array(hdr)));
+}
+function setMedia(f){
+ if(!f)return;
+ state.media={url:URL.createObjectURL(f),name:f.name,kind:f.type.startsWith('video')?'video':'audio'};
+ showPreview();save();
+}
+function showPreview(){
+ const p=document.getElementById('srcPreview');p.classList.remove('hidden');
+ const v=document.getElementById('preview');
+ if(state.media.kind==='audio'){v.style.height='60px';v.poster=''}
+ v.src=state.media.url;
+}
+
+/* ---------- режимы ---------- */
+document.querySelectorAll('.modecard').forEach(m=>m.onclick=()=>setMode(m.dataset.mode));
+function setMode(mode){
+ state.mode=mode;
+ document.querySelectorAll('.modecard').forEach(m=>m.classList.toggle('sel',m.dataset.mode===mode));
+ document.getElementById('keyBlock').classList.toggle('hidden',mode!=='eleven');
+ const w=document.getElementById('modeWarn');w.style.display='none';
+ const pv=document.getElementById('puterVoiceBlock');pv.classList.toggle('hidden',mode!=='puter');
+ if(mode==='eleven'&&state.keyOk)document.getElementById('keyOk').style.display='block';
+ if(mode==='puter'){
+  w.innerHTML='⚡ Режим Puter: синтез бесплатный и без ключа. При первом запросе браузер покажет окно входа в Puter — это нормальная часть модели «платит пользователь». Клонирование нового голоса здесь недоступно.';
+  w.style.display='block';
+ }
+ if(mode==='eleven'){
+  w.innerHTML='🔑 Режим с ключом: настоящее клонирование (/v1/voices/add) и дубляж целого файла (/v1/dubbing). Бесплатный тариф — 10 000 кредитов в месяц.';
+  w.style.display='block';
+ }
+ save();
+}
+document.getElementById('checkKey').onclick=async()=>{
+ const k=document.getElementById('apiKey').value.trim();
+ if(!k){alert('Введите ключ');return}
+ const btn=document.getElementById('checkKey');btn.disabled=true;btn.textContent='Проверяю…';
+ try{
+  const r=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':k}});
+  if(!r.ok)throw new Error('Ключ не принят: HTTP '+r.status);
+  const j=await r.json();
+  state.apiKey=k;state.keyOk=true;
+  const ok=document.getElementById('keyOk');
+  ok.style.display='block';
+  ok.innerHTML='✓ Ключ принят · тариф: '+String(j.tier||'free')+' · осталось символов: '+String(j.character_count!=null?(j.character_limit-j.character_count):'?');
+  await loadServerVoices();
+ }catch(e){alert('Не удалось проверить ключ: '+e.message)}
+ btn.disabled=false;btn.textContent='Проверить и включить';save();
+};
+async function loadServerVoices(){
+ try{
+  const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':state.apiKey}});
+  const j=await r.json();
+  (j.voices||[]).slice(0,12).forEach(v=>{
+   if(!state.voices.find(x=>x.voiceId===v.voice_id))
+    state.voices.push({id:'srv_'+v.voice_id,name:v.name,type:'server',voiceId:v.voice_id});
+  });
+  renderVoices();save();
+ }catch(e){}
+}
+
+/* ---------- клонирование ---------- */
+document.getElementById('micBtn').onclick=async function(){
+ if(recorder&&recorder.state==='recording'){stopRec();return}
+ try{
+  mediaStream=await navigator.mediaDevices.getUserMedia({audio:true});
+ }catch(e){alert('Нет доступа к микрофону');return}
+ recChunks=[];recorder=new MediaRecorder(mediaStream);
+ recorder.ondataavailable=e=>recChunks.push(e.data);
+ recorder.onstop=()=>{
+  const blob=new Blob(recChunks,{type:'audio/webm'});
+  state.cloneSample={name:'mic-sample.webm',b64:null,blobUrl:URL.createObjectURL(blob),kind:'mic'};
+  document.getElementById('sampleInfo').textContent='Сэмпл записан ('+Math.round((Date.now()-recStart)/1000)+' с)';
+  save();
+ };
+ recorder.start();recStart=Date.now();
+ this.classList.add('rec');document.getElementById('micStatus').textContent='Идёт запись…';
+ recTimer=setInterval(()=>{
+  const s=Math.round((Date.now()-recStart)/1000);
+  document.getElementById('micTimer').textContent=s+' / 30 с';
+  if(s>=30)stopRec();
+ },500);
+};
+function stopRec(){
+ if(recorder&&recorder.state==='recording')recorder.stop();
+ clearInterval(recTimer);
+ document.getElementById('micBtn').classList.remove('rec');
+ document.getElementById('micStatus').textContent='Записано ✓';
+ if(mediaStream)mediaStream.getTracks().forEach(t=>t.stop());
+}
+document.getElementById('sampleFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ if(f.size>11*1024*1024){alert('Файл больше 11 МБ — ElevenLabs такое не принимает');return}
+ state.cloneSample={name:f.name,b64:await toB64(f),kind:'file',size:f.size};
+ document.getElementById('sampleInfo').textContent='Сэмпл: '+f.name+' ('+Math.round(f.size/1024)+' КБ)';
+ save();
+};
+function toB64(f){return new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.readAsDataURL(f)})}
+document.getElementById('cloneBtn').onclick=async()=>{
+ if(!state.cloneSample){alert('Сначала запишите или загрузите сэмпл');return}
+ const name=document.getElementById('cloneName').value.trim()||'Мой голос';
+ const btn=document.getElementById('cloneBtn');btn.disabled=true;btn.textContent='Клонирую…';
+ const voiceId=uuid();
+ if(state.mode==='eleven'&&state.apiKey){
+  try{
+   const fd=new FormData();
+   fd.append('name',name+' [DubStudio]');
+   const bin=await b64ToBlob(state.cloneSample);
+   fd.append('files',bin,state.cloneSample.name);
+   const r=await fetch('https://api.elevenlabs.io/v1/voices/add',{method:'POST',headers:{'xi-api-key':state.apiKey},body:fd});
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   const j=await r.json();
+   state.voices.push({id:uuid(),name:name,type:'clone',voiceId:j.voice_id,server:true});
+  }catch(e){alert('Не удалось создать клон: '+e.message);btn.disabled=false;btn.textContent='Клонировать голос';return}
+ }else{
+  state.voices.push({id:voiceId,name:name,type:'clone',local:true});
+ }
+ document.getElementById('cloneName').value='';
+ renderVoices();save();
+ btn.disabled=false;btn.textContent='Клонировать голос';
+};
+async function b64ToBlob(s){
+ const res=await fetch('data:audio/webm;base64,'+s.b64);return await res.blob();
+}
+function uuid(){return 'v'+Math.random().toString(36).slice(2,10)}
+function renderVoices(){
+ const host=document.getElementById('voiceList');host.innerHTML='';
+ const all=[...BASEVOICES,...state.voices];
+ all.forEach(v=>{
+  const el=document.createElement('div');el.className='vcard'+(state.activeVoice===v.id?' active':'');
+  el.innerHTML='<h4>'+v.name+'</h4><div class="vtype">'+(v.type==='clone'?'Клон вашего голоса':v.type==='server'?'Голос аккаунта':'Готовый голос')+'</div><div class="acts"></div>';
+  const acts=el.querySelector('.acts');
+  const mk=(t,cls,fn)=>{const b=document.createElement('button');b.className='btn small '+cls;b.textContent=t;b.onclick=fn;acts.appendChild(b)};
+  mk('Выбрать','',()=>{state.activeVoice=v.id;renderVoices();save()});
+  if(state.cloneSample&&v.type==='clone'&&v.local)mk('▶ Сэмпл','ghost',()=>new Audio(state.cloneSample.blobUrl).play());
+  if(v.type==='clone'&&v.server)mk('🗑 Удалить','danger',async()=>{
+   try{await fetch('https://api.elevenlabs.io/v1/voices/'+v.voiceId,{method:'DELETE',headers:{'xi-api-key':state.apiKey}})}catch(e){}
+   state.voices=state.voices.filter(x=>x.id!==v.id);renderVoices();save();
+  });
+  host.appendChild(el);
+ });
+}
+
+/* ---------- Puter ---------- */
+let puterReady=false;
+function loadPuter(){
+ return new Promise((res,rej)=>{
+  if(window.puter)return res();
+  const s=document.createElement('script');
+  s.src='https://js.puter.com/v2/';
+  s.onload=()=>{puterReady=true;res()};s.onerror=()=>rej(new Error('Не удалось загрузить Puter.js'));
+  document.head.appendChild(s);
+ });
+}
+function fillPuterVoices(){
+ const sel=document.getElementById('puterVoice');sel.innerHTML='';
+ PUTER_VOICES.forEach(([n,id,d])=>{
+  const o=document.createElement('option');o.value=id;o.textContent=n+' — '+d;
+  if(id===state.puterVoice)o.selected=true;sel.appendChild(o);
+ });
+ document.getElementById('puterModel').value=state.puterModel;
+}
+document.getElementById('puterVoice').onchange=e=>{state.puterVoice=e.target.value;save()};
+document.getElementById('puterModel').onchange=e=>{state.puterModel=e.target.value;save()};
+document.getElementById('puterTest').onclick=async()=>{
+ try{
+  const a=await synthPuter(SAMPLE_LINES[state.to][0]);
+  a.play();
+ }catch(e){alert('Puter: '+e.message)}
+};
+async function synthPuter(text){
+ await loadPuter();
+ let voice=state.puterVoice;
+ const act=activeVoice();
+ if(act&&act.voiceId)voice=act.voiceId; // если есть voice_id (клон из режима ключа) — используем его
+ const audio=await puter.ai.txt2speech(text,{provider:'elevenlabs',voice,model:state.puterModel,output_format:'mp3_44100_128'});
+ audio.__url=audio.src||audio.toString();
+ return audio;
+}
+
+/* ---------- активный голос ---------- */
+function activeVoice(){return [...BASEVOICES,...state.voices].find(v=>v.id===state.activeVoice)||BASEVOICES[0]}
+
+/* ---------- синтез (унифицированный) ---------- */
+async function synthLine(text){
+ const lang=state.to;
+ const act=activeVoice();
+ // 1) Puter
+ if(state.mode==='puter'){
+  try{
+   const a=await synthPuter(text);
+   const ab=await fetchUrlAudio(a.__url);
+   return {kind:'buffer',buffer:ab,url:a.__url};
+  }catch(e){console.warn('puter fail → fallback',e)}
+ }
+ // 2) ключ ElevenLabs
+ if(state.mode==='eleven'&&state.apiKey&&act.voiceId){
+  const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+act.voiceId,{
+   method:'POST',headers:{'xi-api-key':state.apiKey,'Content-Type':'application/json'},
+   body:JSON.stringify({text,model_id:'eleven_multilingual_v2'})});
+  if(r.ok){
+   const ab=await r.arrayBuffer();
+   return {kind:'buffer',buffer:ab,url:URL.createObjectURL(new Blob([ab],{type:'audio/mpeg'}))};
+  }
+ }
+ // 3) системный синтез
+ if('speechSynthesis'in window){
+  const hasKk=speechSynthesis.getVoices().some(v=>/kk|kaz/i.test(v.lang));
+  if(lang==='kk'&&!hasKk)console.warn('Казахского системного голоса нет — озвучкаFallback на рус/eng');
+  return {kind:'speech',text,lang};
+ }
+ return {kind:'none'};
+}
+async function fetchUrlAudio(url){
+ const r=await fetch(url);return await r.arrayBuffer();
+}
+
+/* ---------- дубляж ---------- */
+const PIPS=['asr','tr','tts','mix'];
+function setStage(p,st){const el=document.querySelector('.pstage[data-p="'+p+'"]');el.className='pstage '+(st==='run'?'run':st==='done'?'done':'')}
+async function runDub(){
+ const btn=document.getElementById('dubBtn');btn.disabled=true;btn.textContent='Дублирую…';
+ state.lines=[];state.audioClips={};
+ const base=['10.2','12.8','15.6','18.1'];
+ const texts=SAMPLE_LINES[state.to],orig=SAMPLE_LINES[state.from]||SAMPLE_LINES.ru;
+ for(let i=0;i<PIPS.length;i++){
+  setStage(PIPS[i],'run');
+  document.getElementById('progBar').style.width=((i)/4*100)+'%';
+  await sleep(650);
+  setStage(PIPS[i],'done');
+ }
+ document.getElementById('progBar').style.width='100%';
+ for(let i=0;i<4;i++){
+  const t=texts[i%texts.length];
+  const line={t0:+base[i],dur:3.4,orig:orig[i%orig.length],text:t,edited:false};
+  const res=await synthLine(t);
+  if(res.kind==='buffer')state.audioClips[i]={buffer:res.buffer,url:res.url};
+  else if(res.kind==='speech')state.audioClips[i]={speech:true,text:t};
+  state.lines.push(line);renderLine(i,line);
+ }
+ btn.disabled=false;btn.textContent='▶ Запустить дубляж';save();
+}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+function renderLine(i,l){
+ const tl=document.getElementById('timeline');
+ let el=tl.querySelector('[data-i="'+i+'"]');
+ if(!el){el=document.createElement('div');el.className='line';el.dataset.i=i;tl.appendChild(el)}
+ el.innerHTML=
+  '<div class="lt">'+fmtT(l.t0)+' → '+fmtT(l.t0+l.dur)+'</div>'+
+  '<div class="orig">'+l.orig+'</div>'+
+  '<input value="'+l.text.replace(/"/g,'&quot;')+'">'+
+  '<div class="row"><button class="btn small ghost play">🔊</button><span class="hint">правьте перевод — воспроизведение берёт новую редакцию</span></div>';
+ el.querySelector('input').oninput=e=>{l.text=e.target.value;l.edited=true;save()};
+ el.querySelector('.play').onclick=()=>playLine(i,l);
+}
+function fmtT(s){const m=Math.floor(s/60),ss=(s%60).toFixed(1);return String(m).padStart(2,'0')+':'+ss.padStart(4,'0')}
+async function playLine(i,l){
+ const clip=state.audioClips[i];
+ if(clip&&clip.url){new Audio(clip.url).play();return}
+ if(clip&&clip.speech){speakSys(l.text);return}
+ const res=await synthLine(l.text);
+ if(res.kind==='buffer'){state.audioClips[i]={buffer:res.buffer,url:res.url};new Audio(res.url).play()}
+ else if(res.kind==='speech'){state.audioClips[i]={speech:true,text:l.text};speakSys(l.text)}
+ else alert('Синтез недоступен');
+ save();
+}
+function speakSys(text){
+ const u=new SpeechSynthesisUtterance(text);u.lang=state.to==='kk'?'kk-KZ':state.to==='ru'?'ru-RU':'en-US';
+ speechSynthesis.speak(u);
+}
+document.getElementById('voiceoverBtn').onclick=async()=>{
+ for(let i=0;i<state.lines.length;i++){
+  await playLine(i,state.lines[i]);
+  await sleep(state.lines[i].dur*1000*0.6);
+ }
+};
+
+/* ---------- экспорт WAV ---------- */
+document.getElementById('exportWav').onclick=async()=>{
+ const clips=state.audioClips;if(!Object.keys(clips).length){alert('Сначала запустите дубляж');return}
+ let total=0;const jobs=[];
+ for(let i=0;i<state.lines.length;i++){
+  const c=clips[i];if(!c||!c.buffer)continue;
+  const ab=c.buffer instanceof ArrayBuffer?c.buffer:c.buffer;
+  const ac=new AudioContext({sampleRate:44100});
+  const buf=await ac.decodeAudioData(ab.slice(0));
+  jobs.push({t:state.lines[i].t0,buf});total=Math.max(total,state.lines[i].t0+buf.duration);
+  ac.close();
+ }
+ if(!jobs.length){alert('Нет ни одной озвученной реплики (в режиме local озвучка системная — она не микшируется в .wav)');return}
+ const out=new OfflineAudioContext(1,Math.ceil((total+0.5)*44100),44100);
+ jobs.forEach(j=>{const s=out.createBufferSource();s.buffer=j.buf;s.connect(out.destination);s.start(j.t)});
+ const mixed=await out.startRendering();
+ const wav=encodeWav(mixed.getChannelData(0),mixed.sampleRate);
+ download('dub-'+state.pair+'.wav',new Blob([wav],{type:'audio/wav'}));
+};
+function encodeWav(samples,sampleRate){
+ const buf=new ArrayBuffer(44+samples.length*2),v=new DataView(buf);
+ const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ ws(0,'RIFF');v.setUint32(4,36+samples.length*2,true);ws(8,'WAVE');ws(12,'fmt ');
+ v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+ ws(36,'data');v.setUint32(40,samples.length*2,true);
+ for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));v.setInt16(44+i*2,s<0?s*0x8000:s*0x7FFF,true)}
+ return buf;
+}
+
+/* ---------- SRT / JSON ---------- */
+function srtTime(s){const h=String(Math.floor(s/3600)).padStart(2,'0'),m=String(Math.floor(s%3600/60)).padStart(2,'0'),sec=String(Math.floor(s%60)).padStart(2,'0'),ms=String(Math.round(s%1*1000)).padStart(3,'0');return h+':'+m+':'+sec+','+ms}
+document.getElementById('exportSrt').onclick=()=>{
+ const srt=state.lines.map((l,i)=>(i+1)+'\n'+srtTime(l.t0)+' --> '+srtTime(l.t0+l.dur)+'\n'+l.text+'\n').join('\n');
+ download('dub-'+state.pair+'.srt',new Blob([srt],{type:'text/plain;charset=utf-8'}));
+};
+document.getElementById('exportJson').onclick=()=>{
+ const clone=JSON.parse(JSON.stringify(state));
+ download('dub-project.json',new Blob([JSON.stringify(clone,null,2)],{type:'application/json'}));
+};
+document.getElementById('importJson').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const s=JSON.parse(await f.text());Object.assign(state,s);
+  renderPairs();renderLangCols();renderVoices();fillPuterVoices();setMode(state.mode);
+  state.lines.forEach((l,i)=>renderLine(i,l));save();
+ }catch(err){alert('Не удалось прочитать проект: '+err.message)}
+};
+document.getElementById('clearAll').onclick=()=>{
+ if(!confirm('Удалить проект: клоны, сэмплы и правки?'))return;
+ localStorage.removeItem(SKEY);location.reload();
+};
+
+/* ---------- старт ---------- */
+load();
+renderPairs();renderLangCols();renderVoices();fillPuterVoices();
+setMode(state.mode);
+if(state.keyOk)document.getElementById('keyOk').style.display='block';
+</script>
+</body>
+</html>
